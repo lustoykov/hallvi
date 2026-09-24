@@ -27,8 +27,45 @@ import { releasesFromRecords } from "./release-records";
 import { ReleasesPanel } from "./releases-panel";
 import { EmptySketch } from "./empty-sketch";
 import { Lede } from "./register";
+import { DeploymentDirections } from "./deployment-directions";
 
-export function DeploymentPage({
+type Props = Parameters<typeof CurrentDeploymentPage>[0];
+
+// PROTOTYPE · claude/deployment-view-redesign · throwaway: ?variant= picks
+// one of three directions in development builds only.
+export function DeploymentPage(props: Props) {
+  if (process.env.NODE_ENV === "production")
+    return <CurrentDeploymentPage {...props} />;
+  return (
+    <DeploymentDirections
+      current={(records, executions, deployment) => (
+        <CurrentDeploymentPage
+          {...props}
+          records={records}
+          executions={executions}
+          source={
+            props.source && deployment
+              ? { ...props.source, deployment }
+              : props.source
+          }
+        />
+      )}
+      records={props.records}
+      executions={props.executions}
+      deployment={props.source?.deployment ?? null}
+      repositoryUrl={props.source?.repositoryUrl ?? ""}
+      applicationName={props.applicationName}
+      now={props.now}
+      reachable={props.reachable ?? "checking"}
+      onReopen={props.onReopen}
+      onAsk={props.onAsk}
+      chrome={props.chrome}
+      panel={props.panel}
+    />
+  );
+}
+
+function CurrentDeploymentPage({
   records,
   executions,
   applicationName,
