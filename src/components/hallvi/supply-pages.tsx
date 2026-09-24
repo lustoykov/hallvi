@@ -26,6 +26,7 @@ import "./supply-prototype/origin.css";
 import "./supply-prototype/queue.css";
 import "./supply-prototype/rota.css";
 import { EmptySketch } from "./empty-sketch";
+import { JobsDirections } from "./jobs-directions";
 
 const titles: Record<SupplyPage, string> = {
   cache: "Cache & queue",
@@ -105,6 +106,31 @@ export function SupplyPageView({
     variables: story.values.length > 0 || story.waiting.length > 0,
     cdn: true,
   };
+  // PROTOTYPE · claude/jobs-view-polish · throwaway: Jobs is drawn four
+  // ways in development builds, with invented jobs, before the real check.
+  if (page === "jobs" && process.env.NODE_ENV !== "production")
+    return (
+      <div className="ax-root" data-variant={page}>
+        <JobsDirections
+          story={story}
+          now={now}
+          head={head}
+          onAsk={onAsk}
+          onOpenDestination={onOpenDestination}
+          current={(invented) =>
+            invented.jobs.length || invented.recurring.length ? (
+              <RotaDirection {...props} story={invented} />
+            ) : (
+              <>
+                {head}
+                <Nothing page={page} name={applicationName} onAsk={onAsk} />
+              </>
+            )
+          }
+        />
+      </div>
+    );
+
   if (!has[page])
     return (
       <div className="ax-root" data-variant={page}>
