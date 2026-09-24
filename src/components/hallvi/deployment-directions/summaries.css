@@ -1,0 +1,141 @@
+/* PROTOTYPE · claude/deployment-view-redesign · throwaway. Classes: sm-. */
+
+.sm-muted {
+  color: var(--muted);
+}
+.sm-dot {
+  display: inline-block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #c3cbd8;
+}
+.sm-dot[data-tone="good"] {
+  background: var(--green);
+}
+.sm-spin {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  vertical-align: -1px;
+  animation: sm-spin 1s linear infinite;
+}
+@keyframes sm-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.sm-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.sm-link:hover {
+  color: var(--blue-text);
+  text-decoration-color: currentColor;
+}
+.sm-link svg {
+  width: 11px;
+  height: 11px;
+  color: var(--muted);
+}
+:is(.sm-line, .sm-cols, .sm-sentence) [data-tone="working"] {
+  color: var(--blue-text);
+}
+:is(.sm-line, .sm-cols, .sm-sentence) [data-tone="bad"] {
+  color: var(--red);
+}
+:is(.sm-line, .sm-cols, .sm-sentence) [data-tone="warn"] {
+  color: var(--amber-text);
+}
+.sm-line code,
+.sm-cols code,
+.sm-sentence code {
+  font-family: var(--mono);
+  font-size: 0.93em;
+}
+
+/* line: one status, one optional second line, the way in at the right */
+.sm-line {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 2px 0 26px;
+  font-size: 13.5px;
+}
+.sm-line-say {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ink);
+  font-weight: 560;
+}
+.sm-line-say .sm-muted {
+  font-weight: 400;
+  margin-left: -4px;
+}
+.sm-line-sub {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 3px 0 0 15px;
+  font-size: 12.5px;
+}
+
+/* columns: three quiet pairs, no box */
+.sm-cols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 44px;
+  margin: 2px 0 26px;
+}
+.sm-cols > div {
+  display: grid;
+  gap: 2px;
+}
+.sm-cols dt {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.sm-cols dd {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--ink);
+}
+.sm-cols dd .sm-muted {
+  font-size: 12.5px;
+}
+
+/* sentence: the whole state as one line of prose */
+.sm-sentence {
+  margin: 2px 0 26px;
+  max-width: 80ch;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.sm-sentence .sm-dot {
+  margin-right: 8px;
+  vertical-align: 1px;
+}
+.sm-sentence > span[data-tone] {
+  display: inline;
+}
+.sm-sentence .sm-spin {
+  margin-right: 4px;
+}

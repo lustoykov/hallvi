@@ -1,10 +1,10 @@
 "use client";
 
 // PROTOTYPE · claude/deployment-view-redesign · throwaway.
-// Three directions for a simpler Deployment page, on the real records, plus
-// two invented cases so each direction can be judged on the hard states: an
-// update that failed while the older release still serves, and a deployment
-// in flight. Switch with ?variant= and ?case= (see bar.tsx).
+// Quieter tops for today's Deployment page, on the real records, plus two
+// invented cases so each can be judged on the hard states: an update that
+// failed while the older release still serves, and a deployment in flight.
+// Switch with ?variant= and ?case= (see bar.tsx).
 
 import type { ExecutionRecord } from "@/server/operator-execution";
 import type { DeploymentStatus } from "@/server/deployment-automation";

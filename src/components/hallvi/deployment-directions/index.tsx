@@ -1,9 +1,10 @@
 "use client";
 
 // PROTOTYPE · claude/deployment-view-redesign · throwaway.
-// Three directions for a simpler Deployment page on the real route, switched
-// with ?variant=Now|A|B|C and ?case=record|failed|deploying (bottom bar, or
-// ← →). Never in a production build: the caller renders today's page there.
+// Today's Deployment page with its top drawn four ways, switched with
+// ?variant=strip|line|columns|sentence and ?case=record|failed|deploying
+// (bottom bar, or ← →). Never in a production build: the caller renders
+// today's page there.
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
@@ -11,16 +12,8 @@ import type { ExecutionRecord } from "@/server/operator-execution";
 import type { DeploymentStatus } from "@/server/deployment-automation";
 import type { SavedInformation } from "@/server/operator-data";
 
-import {
-  PageHead,
-  type PageChrome,
-  type Reachability,
-} from "../deployment-prototype/page-head";
 import { DirectionsBar, VARIANTS, type VariantKey } from "./bar";
 import { CASES, buildModel, type CaseId } from "./model";
-import { VariantTimeline } from "./variant-a-timeline";
-import { VariantLive } from "./variant-b-live";
-import { VariantRun } from "./variant-c-run";
 
 import "./directions.css";
 
@@ -44,16 +37,10 @@ export function DeploymentDirections({
   records,
   executions,
   deployment,
-  repositoryUrl,
-  applicationName,
   now,
-  reachable,
-  onReopen,
-  onAsk,
-  chrome,
-  panel,
 }: {
   current: (
+    summary: VariantKey,
     records: SavedInformation[],
     executions: ExecutionRecord[],
     deployment: DeploymentStatus | null,
@@ -61,23 +48,16 @@ export function DeploymentDirections({
   records: SavedInformation[];
   executions: ExecutionRecord[];
   deployment: DeploymentStatus | null;
-  repositoryUrl: string;
-  applicationName: string;
   now: number;
-  reachable: Reachability;
-  onReopen?: () => void;
-  onAsk: (draft: string) => void;
-  chrome: PageChrome;
-  panel?: ReactNode;
 }) {
-  const [variant, setVariant] = useState<VariantKey>("Now");
+  const [variant, setVariant] = useState<VariantKey>("strip");
   const [caseId, setCaseId] = useState<CaseId>("record");
   useEffect(() => {
     setVariant(
       readParam(
         "variant",
         VARIANTS.map((one) => one.key),
-        "Now",
+        "strip",
       ),
     );
     setCaseId(
@@ -96,68 +76,32 @@ export function DeploymentDirections({
         records,
         executions,
         deployment,
-        repositoryUrl,
-        applicationName,
+        repositoryUrl: "",
+        applicationName: "",
         now,
-        reachable,
-        onReopen,
-        onAsk,
+        reachable: "open",
+        onAsk: () => {},
       }),
-    [
-      caseId,
-      records,
-      executions,
-      deployment,
-      repositoryUrl,
-      applicationName,
-      now,
-      reachable,
-      onReopen,
-      onAsk,
-    ],
+    [caseId, records, executions, deployment, now],
   );
-
-  const bar = (
-    <DirectionsBar
-      variant={variant}
-      onVariant={(key) => {
-        setVariant(key);
-        writeParam("variant", key);
-      }}
-      caseId={caseId}
-      onCase={(id) => {
-        setCaseId(id);
-        writeParam("case", id);
-      }}
-    />
-  );
-
-  if (variant === "Now" || !model.rows.length)
-    return (
-      <>
-        {current(model.records, model.executions, model.deployment)}
-        {bar}
-      </>
-    );
 
   return (
-    <div className="ax-root" data-variant="directions">
-      <section className="hv-deployment dd-page" aria-label="Deployment">
-        <PageHead
-          bar={chrome.bar}
-          title="Deployment"
-          name={applicationName}
-          openUrl={null}
-          restricted={false}
-          reachable={reachable}
-          onReopen={onReopen}
-        />
-        {variant === "A" && <VariantTimeline model={model} key={caseId} />}
-        {variant === "B" && <VariantLive model={model} key={caseId} />}
-        {variant === "C" && <VariantRun model={model} key={caseId} />}
-        {panel}
-      </section>
-      {bar}
-    </div>
+    <>
+      <div key={`${variant}-${caseId}`} style={{ display: "contents" }}>
+        {current(variant, model.records, model.executions, model.deployment)}
+      </div>
+      <DirectionsBar
+        variant={variant}
+        onVariant={(key) => {
+          setVariant(key);
+          writeParam("variant", key);
+        }}
+        caseId={caseId}
+        onCase={(id) => {
+          setCaseId(id);
+          writeParam("case", id);
+        }}
+      />
+    </>
   );
 }

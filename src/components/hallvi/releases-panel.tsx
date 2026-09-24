@@ -63,6 +63,8 @@ import {
   type ReleaseView,
 } from "./release-records";
 
+import { Summary, type SummaryKind } from "./deployment-directions/summaries";
+
 import "./releases-panel.css";
 
 const STEP_TONE: Record<ExecutionRecord["status"], Tone> = {
@@ -194,7 +196,10 @@ export function ReleasesPanel({
   onOpenDestination,
   deploying = null,
   onFollow,
+  summary = "strip",
 }: {
+  /** PROTOTYPE: how the top is drawn; "strip" is today's four figures. */
+  summary?: SummaryKind;
   view: ReleaseView;
   /** The records the releases came from, to reach each one's own evidence. */
   records?: SavedInformation[];
@@ -385,149 +390,165 @@ export function ReleasesPanel({
 
   return (
     <section className="hv-rg-sheet rp" aria-label="What is running">
-      <Strip>
-        {/* The lead, and the only place the page states what is serving. */}
-        <Figure
-          label="Live"
-          value={
-            running ? (
-              // "Running" only while the newest attempt is the one serving.
-              // After a failed or unestablished update the honest words are
-              // "last verified", and the headline already chooses them.
-              <span className="rp-live">{said.says.replace(/\.$/, "")}</span>
-            ) : (
-              "Not established"
-            )
-          }
-          tone={running && !said.limit ? "good" : latest ? "warn" : "plain"}
-          note={
-            running ? (
-              <>
-                {/* The source it was built from, exactly, beside the machine
+      {summary !== "strip" ? (
+        <Summary
+          kind={summary}
+          facts={{ view, before, deploying, closed, now, onReopen, onFollow }}
+        />
+      ) : (
+        <Strip>
+          {/* The lead, and the only place the page states what is serving. */}
+          <Figure
+            label="Live"
+            value={
+              running ? (
+                // "Running" only while the newest attempt is the one serving.
+                // After a failed or unestablished update the honest words are
+                // "last verified", and the headline already chooses them.
+                <span className="rp-live">{said.says.replace(/\.$/, "")}</span>
+              ) : (
+                "Not established"
+              )
+            }
+            tone={running && !said.limit ? "good" : latest ? "warn" : "plain"}
+            note={
+              running ? (
+                <>
+                  {/* The source it was built from, exactly, beside the machine
                     it runs on. The short form above is for reading; this is
                     for matching against a repository. */}
-                <code>{running.revision.slice(0, 12)}</code> on {running.server}{" "}
-                · <LocalTime value={running.at} variant="compact" />
-              </>
-            ) : (
-              said.says
-            )
-          }
-        />
-        <Figure
-          label="Before that"
-          value={before ? before.short : "—"}
-          note={
-            before
-              ? `${before.changes[0] ?? "No change recorded"} · ${ago(before.at, now)}`
-              : running
-                ? "This is the first release on record"
-                : "No earlier release is on record"
-          }
-        />
-        {/* Two facts, never folded into one. A reader told only that the
+                  <code>{running.revision.slice(0, 12)}</code> on{" "}
+                  {running.server} ·{" "}
+                  <LocalTime value={running.at} variant="compact" />
+                </>
+              ) : (
+                said.says
+              )
+            }
+          />
+          <Figure
+            label="Before that"
+            value={before ? before.short : "—"}
+            note={
+              before
+                ? `${before.changes[0] ?? "No change recorded"} · ${ago(before.at, now)}`
+                : running
+                  ? "This is the first release on record"
+                  : "No earlier release is on record"
+            }
+          />
+          {/* Two facts, never folded into one. A reader told only that the
             update failed does not know whether their application is up. */}
-        <Figure
-          label="Latest attempt"
-          value={
-            deploying ? (
-              <span className="rp-deploying">
-                <SpinnerGap className="rp-spin" weight="bold" /> Deploying
-              </span>
-            ) : !latest ? (
-              "None"
-            ) : latest.outcome === "deployed" ? (
-              "Deployed"
-            ) : latest.outcome === "failed" ? (
-              "Failed"
-            ) : (
-              "Not established"
-            )
-          }
-          tone={
-            deploying
-              ? "working"
-              : !latest || latest.outcome === "deployed"
-                ? "plain"
-                : latest.outcome === "failed"
-                  ? "bad"
-                  : "warn"
-          }
-          note={
-            deploying
-              ? `${deploying.commit.slice(0, 7)} · ${deploying.trigger === "push" ? "after a push" : "you pressed Deploy"} · started ${ago(deploying.startedAt, now)}`
-              : (said.limit ??
-                (latest
-                  ? `${latest.short} · ${ago(latest.at, now)}`
-                  : "Nothing has been released yet"))
-          }
-        >
-          {deploying && onFollow && (
-            <button type="button" className="rp-open is-ask" onClick={onFollow}>
-              Follow in the conversation
-            </button>
-          )}
-        </Figure>
-        {/* The one action this page owes the reader. A link only where a
-            record says there is a way in; otherwise it asks for one, rather
-            than offering a button that goes nowhere. */}
-        <Figure
-          label="Way in"
-          value={
-            !access ? "None on record" : access.localOnly ? "Private" : "Public"
-          }
-          tone={closed ? "warn" : "plain"}
-          note={
-            access && closed ? (
-              // The tunnel is not answering, so the address is not a way in.
-              <>
-                The tunnel is closed, so <code>{access.url}</code> does not
-                answer from this PC.
-              </>
-            ) : access ? (
-              <>
-                {access.localOnly
-                  ? reachable === "checking"
-                    ? "Checking that the tunnel still answers"
-                    : "From this PC only, while the tunnel is up"
-                  : "Answered by the server"}
-                <br />
-                <code>{access.url}</code>
-              </>
-            ) : (
-              "No record says where this application answers."
-            )
-          }
-        >
-          {access && closed ? (
-            onReopen ? (
+          <Figure
+            label="Latest attempt"
+            value={
+              deploying ? (
+                <span className="rp-deploying">
+                  <SpinnerGap className="rp-spin" weight="bold" /> Deploying
+                </span>
+              ) : !latest ? (
+                "None"
+              ) : latest.outcome === "deployed" ? (
+                "Deployed"
+              ) : latest.outcome === "failed" ? (
+                "Failed"
+              ) : (
+                "Not established"
+              )
+            }
+            tone={
+              deploying
+                ? "working"
+                : !latest || latest.outcome === "deployed"
+                  ? "plain"
+                  : latest.outcome === "failed"
+                    ? "bad"
+                    : "warn"
+            }
+            note={
+              deploying
+                ? `${deploying.commit.slice(0, 7)} · ${deploying.trigger === "push" ? "after a push" : "you pressed Deploy"} · started ${ago(deploying.startedAt, now)}`
+                : (said.limit ??
+                  (latest
+                    ? `${latest.short} · ${ago(latest.at, now)}`
+                    : "Nothing has been released yet"))
+            }
+          >
+            {deploying && onFollow && (
               <button
                 type="button"
                 className="rp-open is-ask"
-                onClick={onReopen}
+                onClick={onFollow}
               >
-                Open the connection again
+                Follow in the conversation
               </button>
-            ) : null
-          ) : access ? (
-            <a className="rp-open" href={access.url}>
-              Open app
-            </a>
-          ) : (
-            <button
-              type="button"
-              className="rp-open is-ask"
-              onClick={() =>
-                onAsk(
-                  "How do I open this application? Open private access if it is not open, then give me the address and check that it answers.",
-                )
-              }
-            >
-              Open app
-            </button>
-          )}
-        </Figure>
-      </Strip>
+            )}
+          </Figure>
+          {/* The one action this page owes the reader. A link only where a
+            record says there is a way in; otherwise it asks for one, rather
+            than offering a button that goes nowhere. */}
+          <Figure
+            label="Way in"
+            value={
+              !access
+                ? "None on record"
+                : access.localOnly
+                  ? "Private"
+                  : "Public"
+            }
+            tone={closed ? "warn" : "plain"}
+            note={
+              access && closed ? (
+                // The tunnel is not answering, so the address is not a way in.
+                <>
+                  The tunnel is closed, so <code>{access.url}</code> does not
+                  answer from this PC.
+                </>
+              ) : access ? (
+                <>
+                  {access.localOnly
+                    ? reachable === "checking"
+                      ? "Checking that the tunnel still answers"
+                      : "From this PC only, while the tunnel is up"
+                    : "Answered by the server"}
+                  <br />
+                  <code>{access.url}</code>
+                </>
+              ) : (
+                "No record says where this application answers."
+              )
+            }
+          >
+            {access && closed ? (
+              onReopen ? (
+                <button
+                  type="button"
+                  className="rp-open is-ask"
+                  onClick={onReopen}
+                >
+                  Open the connection again
+                </button>
+              ) : null
+            ) : access ? (
+              <a className="rp-open" href={access.url}>
+                Open app
+              </a>
+            ) : (
+              <button
+                type="button"
+                className="rp-open is-ask"
+                onClick={() =>
+                  onAsk(
+                    "How do I open this application? Open private access if it is not open, then give me the address and check that it answers.",
+                  )
+                }
+              >
+                Open app
+              </button>
+            )}
+          </Figure>
+        </Strip>
+      )}
 
       <Board
         title="Releases"

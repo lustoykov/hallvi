@@ -10,10 +10,10 @@ import { useEffect } from "react";
 import { CASES, type CaseId } from "./model";
 
 export const VARIANTS = [
-  { key: "Now", name: "Today's page" },
-  { key: "A", name: "Timeline" },
-  { key: "B", name: "Live card" },
-  { key: "C", name: "Run page" },
+  { key: "strip", name: "Today's strip" },
+  { key: "line", name: "Status line" },
+  { key: "columns", name: "Quiet columns" },
+  { key: "sentence", name: "One sentence" },
 ] as const;
 
 export type VariantKey = (typeof VARIANTS)[number]["key"];
@@ -60,9 +60,7 @@ export function DirectionsBar({
         <button type="button" onClick={() => step(-1)} aria-label="Previous">
           <CaretLeft weight="bold" />
         </button>
-        <span>
-          <b>{VARIANTS[index].key}</b> {VARIANTS[index].name}
-        </span>
+        <span>{VARIANTS[index].name}</span>
         <button type="button" onClick={() => step(1)} aria-label="Next">
           <CaretRight weight="bold" />
         </button>

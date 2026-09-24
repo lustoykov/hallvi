@@ -28,19 +28,21 @@ import { ReleasesPanel } from "./releases-panel";
 import { EmptySketch } from "./empty-sketch";
 import { Lede } from "./register";
 import { DeploymentDirections } from "./deployment-directions";
+import type { SummaryKind } from "./deployment-directions/summaries";
 
 type Props = Parameters<typeof CurrentDeploymentPage>[0];
 
 // PROTOTYPE · claude/deployment-view-redesign · throwaway: ?variant= picks
-// one of three directions in development builds only.
+// how the top of the page is drawn, in development builds only.
 export function DeploymentPage(props: Props) {
   if (process.env.NODE_ENV === "production")
     return <CurrentDeploymentPage {...props} />;
   return (
     <DeploymentDirections
-      current={(records, executions, deployment) => (
+      current={(summary, records, executions, deployment) => (
         <CurrentDeploymentPage
           {...props}
+          summary={summary}
           records={records}
           executions={executions}
           source={
@@ -53,14 +55,7 @@ export function DeploymentPage(props: Props) {
       records={props.records}
       executions={props.executions}
       deployment={props.source?.deployment ?? null}
-      repositoryUrl={props.source?.repositoryUrl ?? ""}
-      applicationName={props.applicationName}
       now={props.now}
-      reachable={props.reachable ?? "checking"}
-      onReopen={props.onReopen}
-      onAsk={props.onAsk}
-      chrome={props.chrome}
-      panel={props.panel}
     />
   );
 }
@@ -77,7 +72,10 @@ function CurrentDeploymentPage({
   panel,
   onAsk,
   onOpenDestination,
+  summary = "strip",
 }: {
+  /** PROTOTYPE: how the top of the page is drawn. */
+  summary?: SummaryKind;
   records: SavedInformation[];
   executions: ExecutionRecord[];
   applicationName: string;
@@ -173,7 +171,7 @@ function CurrentDeploymentPage({
           reachable={reachable}
           onReopen={onReopen}
         />
-        {hasReleases && (
+        {hasReleases && summary === "strip" && (
           <Lede
             holds={`${releases.all.length} ${releases.all.length === 1 ? "release" : "releases"} on record`}
           >
@@ -192,6 +190,7 @@ function CurrentDeploymentPage({
             onAsk={onAsk}
             onOpenDestination={onOpenDestination}
             deploying={deploying}
+            summary={summary}
             onFollow={source?.onOpenConversation}
           />
         ) : (
