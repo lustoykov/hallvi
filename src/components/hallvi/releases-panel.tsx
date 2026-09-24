@@ -21,9 +21,11 @@
 // above the list: the application is on the server, always, and only some of
 // the commands ran anywhere else.
 
+import { SpinnerGap } from "@phosphor-icons/react";
 import { useState } from "react";
 
 import type { ExecutionRecord } from "@/server/operator-execution";
+import type { DeploymentAttempt } from "@/server/deployment-automation";
 import type { SavedInformation } from "@/server/operator-data";
 
 import type { ApplicationSection } from "./application-sections";
@@ -55,6 +57,7 @@ import {
 import {
   releaseHeadline,
   workFor,
+  workSince,
   type Release,
   type ReleaseStep,
   type ReleaseView,
@@ -106,6 +109,8 @@ interface Row extends Release {
   /** A release its checks proved can still contain a command that failed. */
   broke: boolean;
   serving: boolean;
+  /** The deployment running right now, before any record names it. */
+  flight?: boolean;
 }
 
 /** The commands of one release, beside whatever the picked one printed. */
@@ -187,6 +192,8 @@ export function ReleasesPanel({
   onReopen,
   onAsk,
   onOpenDestination,
+  deploying = null,
+  onFollow,
 }: {
   view: ReleaseView;
   /** The records the releases came from, to reach each one's own evidence. */
@@ -207,6 +214,10 @@ export function ReleasesPanel({
   onReopen?: () => void;
   onAsk: (draft: string) => void;
   onOpenDestination?: (destination: ApplicationSection) => void;
+  /** A deployment the branch watch or the Deploy button started, still going. */
+  deploying?: DeploymentAttempt | null;
+  /** Opens the conversation that is doing the deploying. */
+  onFollow?: () => void;
 }) {
   const [filter, setFilter] = useState("all");
   const said = releaseHeadline(view);
@@ -223,7 +234,32 @@ export function ReleasesPanel({
       ) ?? null)
     : null;
 
-  const rows: Row[] = view.all.map((release) => {
+  // The deployment in flight is the newest row, above the release it will
+  // replace, and it opens on its commands as they run. The list and the
+  // strip say "deploying" together, never "latest attempt: deployed" over
+  // work that is still going.
+  const flight: Row | null = deploying
+    ? {
+        id: `flight-${deploying.id}`,
+        at: deploying.startedAt,
+        revision: deploying.commit,
+        short: deploying.commit.slice(0, 7),
+        image: null,
+        server: running?.server ?? "",
+        changes: deploying.title ? [deploying.title] : [],
+        note: "",
+        outcome: "attempted",
+        checks: [],
+        steps: workSince(deploying.startedAt, executions),
+        serving: false,
+        broke: false,
+        word: "deploying",
+        tone: "working",
+        flight: true,
+      }
+    : null;
+
+  const recorded: Row[] = view.all.map((release) => {
     const steps = workFor(release, records, executions);
     const serving = release.id === running?.id;
     return {
@@ -251,6 +287,7 @@ export function ReleasesPanel({
             : "good",
     };
   });
+  const rows = flight ? [flight, ...recorded] : recorded;
   const words = [...new Set(rows.map((row) => row.word))];
   const shown = rows.filter((row) => filter === "all" || row.word === filter);
 
@@ -266,6 +303,7 @@ export function ReleasesPanel({
           note={
             [
               row.serving ? "serving now" : "",
+              row.flight ? "deploying now" : "",
               // On the row, not only inside it: "live" over a migration that
               // did not run keeps a reader from the one thing they would want
               // to know at a glance.
@@ -306,6 +344,14 @@ export function ReleasesPanel({
       width: 84,
       align: "end",
       cell: (row) => {
+        if (row.flight)
+          return (
+            <Num>
+              {duration(
+                Math.max(0, Math.round((now - Date.parse(row.at)) / 1000)),
+              )}
+            </Num>
+          );
         const timed = row.steps.filter((step) => step.seconds !== null);
         return timed.length ? (
           <Num>
@@ -322,13 +368,18 @@ export function ReleasesPanel({
       width: 110,
       align: "end",
       sort: (row) => Date.parse(row.at),
-      cell: (row) => <Num>{ago(row.at, now)}</Num>,
+      cell: (row) => <Num>{row.flight ? "in progress" : ago(row.at, now)}</Num>,
     },
     {
       key: "outcome",
       head: "Outcome",
       width: 128,
-      cell: (row) => <Tag tone={row.tone}>{row.word}</Tag>,
+      cell: (row) => (
+        <Tag tone={row.tone}>
+          {row.flight && <SpinnerGap className="rp-spin" weight="bold" />}
+          {row.word}
+        </Tag>
+      ),
     },
   ];
 
@@ -379,28 +430,44 @@ export function ReleasesPanel({
         <Figure
           label="Latest attempt"
           value={
-            !latest
-              ? "None"
-              : latest.outcome === "deployed"
-                ? "Deployed"
-                : latest.outcome === "failed"
-                  ? "Failed"
-                  : "Not established"
+            deploying ? (
+              <span className="rp-deploying">
+                <SpinnerGap className="rp-spin" weight="bold" /> Deploying
+              </span>
+            ) : !latest ? (
+              "None"
+            ) : latest.outcome === "deployed" ? (
+              "Deployed"
+            ) : latest.outcome === "failed" ? (
+              "Failed"
+            ) : (
+              "Not established"
+            )
           }
           tone={
-            !latest || latest.outcome === "deployed"
-              ? "plain"
-              : latest.outcome === "failed"
-                ? "bad"
-                : "warn"
+            deploying
+              ? "working"
+              : !latest || latest.outcome === "deployed"
+                ? "plain"
+                : latest.outcome === "failed"
+                  ? "bad"
+                  : "warn"
           }
           note={
-            said.limit ??
-            (latest
-              ? `${latest.short} · ${ago(latest.at, now)}`
-              : "Nothing has been released yet")
+            deploying
+              ? `${deploying.commit.slice(0, 7)} · ${deploying.trigger === "push" ? "after a push" : "you pressed Deploy"} · started ${ago(deploying.startedAt, now)}`
+              : (said.limit ??
+                (latest
+                  ? `${latest.short} · ${ago(latest.at, now)}`
+                  : "Nothing has been released yet"))
           }
-        />
+        >
+          {deploying && onFollow && (
+            <button type="button" className="rp-open is-ask" onClick={onFollow}>
+              Follow in the conversation
+            </button>
+          )}
+        </Figure>
         {/* The one action this page owes the reader. A link only where a
             record says there is a way in; otherwise it asks for one, rather
             than offering a button that goes nowhere. */}
@@ -494,110 +561,130 @@ export function ReleasesPanel({
           // The newest attempt opens itself when it is the one that needs
           // reading. A release that simply holds stays a row.
           defaultOpen={
-            latest && latest.outcome !== "deployed" ? latest.id : null
+            flight
+              ? flight.id
+              : latest && latest.outcome !== "deployed"
+                ? latest.id
+                : null
           }
           empty={`No release is recorded as ${filter}.`}
-          detail={(row) => (
-            <Opened
-              asks={
-                <>
-                  <Ask
-                    onAsk={onAsk}
-                    tone={row.outcome === "failed" ? "bad" : "plain"}
-                    prompt={
-                      row.outcome === "failed"
-                        ? `The release of ${row.short} failed. What went wrong, and what would make it go through?`
-                        : row.outcome === "attempted"
-                          ? `Nothing established what came of releasing ${row.short}. Check what is running now.`
-                          : `What exactly changed between ${row.short} and the release before it?`
-                    }
-                  >
-                    {row.outcome === "failed"
-                      ? "Why did it fail?"
-                      : row.outcome === "attempted"
-                        ? "Check what is running"
-                        : "What changed here?"}
-                  </Ask>
-                  {row.serving && before && (
+          detail={(row) =>
+            row.flight ? (
+              <Opened
+                asks={
+                  onFollow ? (
+                    <Go onGo={onFollow}>Follow in the conversation</Go>
+                  ) : null
+                }
+              >
+                <Note>
+                  Hallvi is deploying this commit. It becomes a release once its
+                  checks pass, and the release below keeps serving until then.
+                </Note>
+                <Work steps={row.steps} />
+              </Opened>
+            ) : (
+              <Opened
+                asks={
+                  <>
                     <Ask
                       onAsk={onAsk}
-                      prompt={`What would rolling back from ${row.short} to ${before.short} actually change?`}
+                      tone={row.outcome === "failed" ? "bad" : "plain"}
+                      prompt={
+                        row.outcome === "failed"
+                          ? `The release of ${row.short} failed. What went wrong, and what would make it go through?`
+                          : row.outcome === "attempted"
+                            ? `Nothing established what came of releasing ${row.short}. Check what is running now.`
+                            : `What exactly changed between ${row.short} and the release before it?`
+                      }
                     >
-                      What would a rollback change?
+                      {row.outcome === "failed"
+                        ? "Why did it fail?"
+                        : row.outcome === "attempted"
+                          ? "Check what is running"
+                          : "What changed here?"}
                     </Ask>
-                  )}
-                  {onOpenDestination && (
-                    <Go onGo={() => onOpenDestination("logs")}>
-                      All command output
-                    </Go>
-                  )}
-                </>
-              }
-            >
-              {row.note && <Note>{row.note}</Note>}
-              <Work steps={row.steps} />
-              <Facts
-                items={[
-                  {
-                    label: "Source",
-                    value: (
-                      <span className="hv-rg-mono">
-                        {row.revision.slice(0, 12)}
-                      </span>
-                    ),
-                  },
-                  {
-                    label: "Image",
-                    value: row.image ? (
-                      <span className="hv-rg-mono">{row.image}</span>
-                    ) : (
-                      <None />
-                    ),
-                  },
-                  { label: "Server", value: row.server },
-                  {
-                    label: "Released",
-                    value: <LocalTime value={row.at} variant="compact" />,
-                  },
-                ]}
-              />
-              <div className="rp-lists">
+                    {row.serving && before && (
+                      <Ask
+                        onAsk={onAsk}
+                        prompt={`What would rolling back from ${row.short} to ${before.short} actually change?`}
+                      >
+                        What would a rollback change?
+                      </Ask>
+                    )}
+                    {onOpenDestination && (
+                      <Go onGo={() => onOpenDestination("logs")}>
+                        All command output
+                      </Go>
+                    )}
+                  </>
+                }
+              >
+                {row.note && <Note>{row.note}</Note>}
+                <Work steps={row.steps} />
                 <Facts
                   items={[
                     {
-                      label: "What changed",
-                      value: row.changes.length ? (
-                        <ul className="rp-list">
-                          {row.changes.map((change) => (
-                            <li key={change}>{change}</li>
-                          ))}
-                        </ul>
+                      label: "Source",
+                      value: (
+                        <span className="hv-rg-mono">
+                          {row.revision.slice(0, 12)}
+                        </span>
+                      ),
+                    },
+                    {
+                      label: "Image",
+                      value: row.image ? (
+                        <span className="hv-rg-mono">{row.image}</span>
                       ) : (
                         <None />
                       ),
                     },
+                    { label: "Server", value: row.server },
                     {
-                      label: "What was checked",
-                      value: row.checks.length ? (
-                        <ul className="rp-list rp-checks">
-                          {row.checks.map((check) => (
-                            <li
-                              key={check.label}
-                              data-pass={check.passed || undefined}
-                            >
-                              {check.label}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        "Nothing was checked."
-                      ),
+                      label: "Released",
+                      value: <LocalTime value={row.at} variant="compact" />,
                     },
                   ]}
                 />
-              </div>
-            </Opened>
-          )}
+                <div className="rp-lists">
+                  <Facts
+                    items={[
+                      {
+                        label: "What changed",
+                        value: row.changes.length ? (
+                          <ul className="rp-list">
+                            {row.changes.map((change) => (
+                              <li key={change}>{change}</li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <None />
+                        ),
+                      },
+                      {
+                        label: "What was checked",
+                        value: row.checks.length ? (
+                          <ul className="rp-list rp-checks">
+                            {row.checks.map((check) => (
+                              <li
+                                key={check.label}
+                                data-pass={check.passed || undefined}
+                              >
+                                {check.label}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          "Nothing was checked."
+                        ),
+                      },
+                    ]}
+                  />
+                </div>
+              </Opened>
+            )
+          }
         />
       </Board>
     </section>

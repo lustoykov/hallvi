@@ -127,6 +127,28 @@ export function buildModel(input: {
   const base = releasesFromRecords(records, "");
   const { now } = input;
   const iso = (msAgo: number) => new Date(now - msAgo).toISOString();
+  const exec = (
+    id: string,
+    intent: string,
+    command: string,
+    status: ExecutionRecord["status"],
+    start: number,
+    seconds: number,
+    output: string,
+  ): ExecutionRecord => ({
+    id,
+    applicationId: "",
+    chatId: "",
+    runId: "proto",
+    tool: "server_bash",
+    target: "",
+    input: JSON.stringify({ intent, command }),
+    mode: "ask" as ExecutionRecord["mode"],
+    status,
+    output,
+    createdAt: iso(start),
+    finishedAt: iso(start - seconds * 1000),
+  });
 
   if (input.caseId === "failed" && base.running) {
     const source = records.find((one) => one.id === base.running!.id)!;
@@ -168,28 +190,6 @@ export function buildModel(input: {
         },
       } as SavedInformation,
     ];
-    const exec = (
-      id: string,
-      intent: string,
-      command: string,
-      status: ExecutionRecord["status"],
-      start: number,
-      seconds: number,
-      output: string,
-    ): ExecutionRecord => ({
-      id,
-      applicationId: "",
-      chatId: "",
-      runId: "proto",
-      tool: "server_bash",
-      target: "",
-      input: JSON.stringify({ intent, command }),
-      mode: "ask" as ExecutionRecord["mode"],
-      status,
-      output,
-      createdAt: iso(start),
-      finishedAt: iso(start - seconds * 1000),
-    });
     executions = [
       ...executions,
       exec(
@@ -252,6 +252,30 @@ export function buildModel(input: {
   }
 
   if (input.caseId === "deploying") {
+    executions = [
+      ...executions,
+      exec(
+        "proto-d1",
+        "Pull the new image",
+        "docker compose pull uptime-kuma",
+        "succeeded",
+        35_000,
+        12,
+        "uptime-kuma Pulling\nuptime-kuma Pulled\n",
+      ),
+      {
+        ...exec(
+          "proto-d2",
+          "Replace the container",
+          "docker compose up -d uptime-kuma && docker compose logs -f --tail 3 uptime-kuma",
+          "running",
+          20_000,
+          0,
+          "Container uptime-kuma  Recreate\nContainer uptime-kuma  Started\n2026-09-24T18:31:04Z Welcome to Uptime Kuma\n",
+        ),
+        finishedAt: undefined,
+      },
+    ];
     deployment = {
       ...(deployment ?? ({} as DeploymentStatus)),
       mode: "automatic",

@@ -67,3 +67,26 @@
   left: 0;
   color: var(--green);
 }
+
+/* A deployment in flight: a small spinner beside the word, nothing louder. */
+.rp-spin {
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+  vertical-align: -1px;
+  animation: rp-spin 1s linear infinite;
+}
+.rp-deploying {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.rp-deploying .rp-spin {
+  width: 15px;
+  height: 15px;
+}
+@keyframes rp-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

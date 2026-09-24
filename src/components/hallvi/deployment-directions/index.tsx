@@ -70,14 +70,14 @@ export function DeploymentDirections({
   chrome: PageChrome;
   panel?: ReactNode;
 }) {
-  const [variant, setVariant] = useState<VariantKey>("A");
+  const [variant, setVariant] = useState<VariantKey>("Now");
   const [caseId, setCaseId] = useState<CaseId>("record");
   useEffect(() => {
     setVariant(
       readParam(
         "variant",
         VARIANTS.map((one) => one.key),
-        "A",
+        "Now",
       ),
     );
     setCaseId(

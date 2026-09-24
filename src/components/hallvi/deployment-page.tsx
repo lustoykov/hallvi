@@ -151,6 +151,9 @@ function CurrentDeploymentPage({
     </div>
   );
 
+  const last = source?.deployment.attempts[0];
+  const deploying = last?.outcome === "running" ? last : null;
+
   const releases = useMemo(() => releasesFromRecords(records, ""), [records]);
   const hasReleases = releases.all.length > 0;
 
@@ -178,12 +181,6 @@ function CurrentDeploymentPage({
             first, with the commands that produced it.
           </Lede>
         )}
-        {/* Where releases come from, above what is running. Before the first
-            release it appears only once the owner has chosen, so an empty
-            page stays one sentence and one button. */}
-        {source && (hasReleases || source.deployment.mode) && (
-          <DeploymentSource {...source} now={now} />
-        )}
         {hasReleases ? (
           <ReleasesPanel
             view={releases}
@@ -194,6 +191,8 @@ function CurrentDeploymentPage({
             onReopen={onReopen}
             onAsk={onAsk}
             onOpenDestination={onOpenDestination}
+            deploying={deploying}
+            onFollow={source?.onOpenConversation}
           />
         ) : (
           nothing
@@ -202,6 +201,13 @@ function CurrentDeploymentPage({
             running is a row in the list; this is the conversation's own view
             of what it is doing right now. */}
         {waiting && chrome.activity}
+        {/* How it deploys, under what it deployed. It is a setting, read
+            and changed now and then; what is running is what the page is
+            for. Before the first release it appears only once the owner has
+            chosen, so an empty page stays one sentence and one button. */}
+        {source && (hasReleases || source.deployment.mode) && (
+          <DeploymentSource {...source} now={now} />
+        )}
         {hasReleases && panel}
       </section>
     </div>
