@@ -143,6 +143,24 @@ describe("the access log", () => {
       openNow: 0,
       recentVisitors: 0,
     });
+    // A page left a moment ago is no longer open (seen behind Cloudflare:
+    // every tab closed, and the page still said ten were open).
+    window.arrival(
+      request(eventPath({ t: "view", s: "leftpage01", p: "/docs" }), now, {
+        beacon: true,
+      }),
+    );
+    expect(window.now(now)).toMatchObject({ openNow: 1 });
+    window.arrival(
+      request(
+        eventPath({ t: "leave", s: "leftpage01", p: "/docs", e: 900 }),
+        now,
+        {
+          beacon: true,
+        },
+      ),
+    );
+    expect(window.now(now)).toMatchObject({ openNow: 0 });
   });
 
   it("accepts a record that says where the log is", () => {

@@ -110,6 +110,8 @@ export class LiveWindow {
       this.seen(this.browsers, visitor, line.at);
       if (event.t === "view" || event.t === "ping")
         this.seen(this.open, event.s, line.at);
+      // A page that said it was left is closed, not open for another minute.
+      if (event.t === "leave") this.open.delete(event.s);
       if (event.t !== "view") return null;
       return {
         at: line.at,
