@@ -175,7 +175,7 @@ export async function POST(
       }
       case "resolves": {
         const resolves = await recordResolves(body.name, body.address);
-        if (resolves) settleDomain(applicationId, "manual");
+        if (!resolves) settleDomain(applicationId, "manual");
         return { outcome: resolves };
       }
     }

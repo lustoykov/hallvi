@@ -44,7 +44,7 @@ export async function GET(
       asked.map(async (at) => {
         const { from, to } = impactDays(Date.parse(at), 120, timeZone);
         return releaseImpact(
-          await readDays(applicationId, from, to),
+          await readDays(applicationId, to, from),
           at,
           120,
           now,

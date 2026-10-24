@@ -5,7 +5,6 @@ import {
   saveOperatorSettings,
   listExecutions,
 } from "@/server/operator-execution";
-import { parseJsonRequest } from "@/server/schemas";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ applicationId: string }> };
@@ -23,7 +22,7 @@ export function GET(request: Request, context: Context) {
 }
 export function POST(request: Request, context: Context) {
   return handle(async () => {
-    const settings = await parseJsonRequest(request, operatorSettingsSchema);
+    const settings = operatorSettingsSchema.parse(await request.json());
     return await saveOperatorSettings(
       (await context.params).applicationId,
       settings,

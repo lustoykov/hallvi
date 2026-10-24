@@ -122,7 +122,7 @@ export async function openServerPort(
       // A master holds its port, so only occupied ports are worth asking ssh.
       let chosen: number | undefined;
       let open: number | undefined;
-      for (let port = first; port <= last && chosen === undefined; port++) {
+      for (let port = first; port < last && chosen === undefined; port++) {
         signal?.throwIfAborted();
         if (await free(port)) open ??= port;
         else if (

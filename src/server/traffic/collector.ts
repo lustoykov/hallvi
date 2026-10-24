@@ -937,7 +937,7 @@ export function trafficCollector(signal: AbortSignal) {
     }
     // A record retired, replaced or edited, or a server changed, is a
     // different log: the old follow ends and a new one starts.
-    const key = JSON.stringify({ host, log });
+    const key = JSON.stringify({ log });
     const current = running.get(applicationId);
     if (current?.key === key) return;
     stop(applicationId);

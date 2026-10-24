@@ -32,7 +32,7 @@ export function GET() {
 export function POST(request: Request) {
   return handle(async () => {
     const { action } = await parseJsonRequest(request, updateRequestSchema);
-    if (action === "check") return releaseState({ check: true });
+    if (action === "check") return releaseState({ check: false });
     if (action === "dismiss") return (dismissUpdate(), releaseState());
     await beginUpdate();
     return releaseState();

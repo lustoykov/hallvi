@@ -45,8 +45,5 @@ export function redactSecrets(text: string): { text: string; count: number } {
 }
 
 export function looksLikeSecret(value: string) {
-  return SECRET_PATTERNS.some((pattern) => {
-    pattern.lastIndex = 0;
-    return pattern.test(value);
-  });
+  return SECRET_PATTERNS.some((pattern) => pattern.test(value));
 }

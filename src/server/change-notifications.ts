@@ -139,8 +139,7 @@ class ChangeHub {
         );
         asked.end(JSON.stringify([...sent.values()]));
       });
-      for (const [key, value] of sent)
-        if (this.pending.get(key) === value) this.pending.delete(key);
+      for (const key of sent.keys()) this.pending.delete(key);
     } catch {
       // Only invalidations are retried. A committed write is never replayed,
       // and local readers were notified even while the worker was absent.

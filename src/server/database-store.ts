@@ -323,12 +323,7 @@ function retireInformation(applicationId: string, id: string) {
   const record = db()
     .update(savedInformation)
     .set({ retiredAt: now, updatedAt: now })
-    .where(
-      and(
-        eq(savedInformation.id, id),
-        eq(savedInformation.applicationId, applicationId),
-      ),
-    )
+    .where(eq(savedInformation.id, id))
     .returning()
     .get();
   if (!record) throw new Error("Saved information not found.");

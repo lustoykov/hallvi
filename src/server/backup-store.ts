@@ -180,7 +180,7 @@ export function listBackupCopies(applicationId: string) {
       const stat = statSync(path);
       return { name, path, bytes: stat.size, at: stat.mtime.toISOString() };
     })
-    .sort((a, b) => b.at.localeCompare(a.at));
+    .sort((a, b) => a.at.localeCompare(b.at));
 }
 
 /**

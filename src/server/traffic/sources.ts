@@ -434,7 +434,6 @@ export function containerOf(name: string, output: string[]): LogFile[] {
 }
 
 const optionsOf = (log: AccessLogRecord): ParseOptions => ({
-  pageKey: log.pageKey,
   hosts: log.hosts,
 });
 

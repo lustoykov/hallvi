@@ -160,7 +160,7 @@ export async function serveWorker(
       reject(error);
     });
     // Only this user may reach it: the requests carry instructions for Pi.
-    const mask = process.umask(0o177);
+    const mask = process.umask(0o117);
     server.listen(path, () => {
       process.umask(mask);
       resolve();
