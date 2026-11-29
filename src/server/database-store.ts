@@ -230,7 +230,7 @@ function createApplicationRecords(
 
 function updateOperatorSettings(
   applicationId: string,
-  settings: Pick<ApplicationRecord, "permissionMode" | "host">,
+  settings: Partial<Pick<ApplicationRecord, "permissionMode" | "host">>,
 ) {
   db()
     .update(applications)

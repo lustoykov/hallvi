@@ -5,11 +5,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { z } from "zod";
 import { hetzner, hetznerConnectionId } from "./hetzner";
-import {
-  operatorSettings,
-  runHostCommand,
-  saveOperatorSettings,
-} from "./operator-execution";
+import { runHostCommand, saveOperatorSettings } from "./operator-execution";
 import type { OperatorSettings } from "./operator-data";
 import { piConfigDir } from "./pi-configuration";
 
@@ -235,10 +231,7 @@ export async function connectServer(
     );
   await options.require?.(host);
   signal?.throwIfAborted();
-  await saveOperatorSettings(applicationId, {
-    ...(await operatorSettings(applicationId)),
-    host,
-  });
+  await saveOperatorSettings(applicationId, { host });
   return {
     address,
     user: host.user,

@@ -177,11 +177,11 @@ export function OperatorConsole({
       card.scrollIntoView({ block: "center" });
     }
   }, [executions.length]);
-  async function save(next: OperatorSettings) {
+  async function save(permissionMode: OperatorSettings["permissionMode"]) {
     setBusy("settings");
     setError(null);
     try {
-      await request(url, next);
+      await request(url, { permissionMode });
       await refresh();
     } catch (error) {
       setError((error as Error).message);
@@ -262,7 +262,7 @@ export function OperatorConsole({
                       event.currentTarget
                         .closest<HTMLElement>("[popover]")
                         ?.hidePopover();
-                      void save({ ...settings, permissionMode: mode.id });
+                      void save(mode.id);
                     }}
                   >
                     <strong>{mode.label}</strong>

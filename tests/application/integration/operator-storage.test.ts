@@ -27,6 +27,7 @@ import {
   setCollection,
   writeDay,
 } from "../../../src/server/traffic/store";
+import { POST as operatorRoute } from "../../../src/app/api/applications/[applicationId]/operator/route";
 import { pushTestDatabase } from "../../test-database";
 vi.mock("../../../src/server/github", async (original) => ({
   ...(await original<typeof import("../../../src/server/github")>()),
@@ -71,6 +72,46 @@ it("loads creation and settings after reopening the database", async () => {
   await saveOperatorSettings(app, { permissionMode: "always-ask", host: null });
   await reopen();
   expect((await operatorSettings(app)).permissionMode).toBe("always-ask");
+});
+it("changes the permission mode without writing back a stale server", async () => {
+  // The menu used to post its whole snapshot. A browser that loaded before
+  // Pi connected a server put the old one — or none — back over it.
+  const host = {
+    address: "203.0.113.7",
+    user: "root",
+    port: 22,
+    privateKeyPath: "/state/operator/ssh/id_ed25519",
+    knownHostsPath: "/state/operator/ssh/known-hosts-1",
+  };
+  await saveOperatorSettings(app, { host });
+  const post = (body: object) =>
+    operatorRoute(
+      new Request(`http://localhost/api/applications/${app}/operator`, {
+        method: "POST",
+        body: JSON.stringify(body),
+        headers: { "content-type": "application/json" },
+      }),
+      { params: Promise.resolve({ applicationId: app }) },
+    );
+  const changed = await post({ permissionMode: "bypass" });
+  expect(changed.status).toBe(200);
+  expect(await operatorSettings(app)).toEqual({
+    permissionMode: "bypass",
+    host,
+  });
+  // The server, and the key files SSH would use, are not the browser's to set.
+  const refused = await post({
+    permissionMode: "always-ask",
+    host: { ...host, privateKeyPath: "/home/owner/.ssh/id_ed25519" },
+  });
+  expect(refused.status).toBe(400);
+  expect(
+    await post({ permissionMode: "pi-decides", host: null }),
+  ).toHaveProperty("status", 400);
+  expect(await operatorSettings(app)).toEqual({
+    permissionMode: "bypass",
+    host,
+  });
 });
 it("validates new execution evidence while an older history scan is in flight", async () => {
   await saveOperatorSettings(app, { permissionMode: "bypass", host: null });

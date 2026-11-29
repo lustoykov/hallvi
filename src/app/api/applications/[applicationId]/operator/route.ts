@@ -21,12 +21,22 @@ export function GET(request: Request, context: Context) {
     };
   });
 }
+/**
+ * The permission mode, and only that. The server is set by the paths that
+ * verify it; a browser holding an older snapshot must not be able to write
+ * it back over a newly connected one, or choose the key files SSH uses.
+ */
+const permissionChange = operatorSettingsSchema
+  .pick({ permissionMode: true })
+  .strict();
 export function POST(request: Request, context: Context) {
   return handle(async () => {
-    const settings = await parseJsonRequest(request, operatorSettingsSchema);
-    return await saveOperatorSettings(
-      (await context.params).applicationId,
-      settings,
+    const { permissionMode } = await parseJsonRequest(
+      request,
+      permissionChange,
     );
+    return await saveOperatorSettings((await context.params).applicationId, {
+      permissionMode,
+    });
   });
 }

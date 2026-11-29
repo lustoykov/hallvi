@@ -75,14 +75,21 @@ export async function operatorSettings(
     host: application.host,
   });
 }
+/**
+ * Changes only the settings named. The permission mode and the server are
+ * changed from different places — the owner's menu, a connection Pi made —
+ * and writing back a snapshot of both put a stale server over a new one.
+ */
 export async function saveOperatorSettings(
   applicationId: string,
-  value: OperatorSettings,
+  value: Partial<OperatorSettings>,
 ) {
   await loadApplication(applicationId);
-  const settings = operatorSettingsSchema.parse(value);
-  await updateOperatorSettings(applicationId, settings);
-  return settings;
+  await updateOperatorSettings(
+    applicationId,
+    operatorSettingsSchema.partial().parse(value),
+  );
+  return operatorSettings(applicationId);
 }
 export async function isMainChat(applicationId: string, chatId: string) {
   return (await loadChat(applicationId, chatId)).chat.kind === "main";
