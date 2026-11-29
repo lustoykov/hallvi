@@ -129,6 +129,8 @@ it("runs Pi's tools in a scratch folder without Hallvi's credentials and keeps f
   for (const [name, args] of [
     ["read", { path: configuration }],
     ["read", { path: "linked.env" }],
+    ["read", { path: `file://${configuration}` }],
+    ["read", { path: `@file://${configuration}` }],
     ["grep", { pattern: "TOKEN", path: root }],
     ["ls", { path: "~" }],
     ["write", { path: configuration, content: "changed" }],

@@ -13,7 +13,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { basename, dirname, join, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { PiSdk } from "./pi-configuration";
 import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { databasePath } from "./db";
@@ -263,17 +264,43 @@ function realPath(path: string): string {
 }
 
 /**
+ * The absolute path Pi's file tools open for `path` in `cwd`: the same steps
+ * as Pi's `resolveToCwd` (unicode spaces, `@` prefix, `~`, `file://` URLs),
+ * which the SDK does not export. A step Pi takes that this one skips is a way
+ * out of the folder: `file:///etc/passwd` was once read here as a relative
+ * name.
+ */
+export function piToolPath(cwd: string, path: string) {
+  let normalized = path.replace(
+    /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g,
+    " ",
+  );
+  if (normalized.startsWith("@")) normalized = normalized.slice(1);
+  if (normalized === "~") normalized = homedir();
+  else if (normalized.startsWith("~/"))
+    normalized = join(homedir(), normalized.slice(2));
+  else if (/^file:\/\//.test(normalized))
+    normalized = fileURLToPath(normalized);
+  return isAbsolute(normalized)
+    ? resolve(normalized)
+    : resolve(cwd, normalized);
+}
+
+/**
  * Why a file tool may not use `path` in the workspace at `root`, or null.
- * Resolved as Pi resolves it (`@` prefix, `~`), then through links, so a
- * symlink in the repository cannot lead a read out of the folder.
+ * Resolved as Pi resolves it, then through links, so a symlink in the
+ * repository cannot lead a read out of the folder.
  */
 export function confinementProblem(root: string, path: unknown) {
-  let requested = typeof path === "string" && path ? path : ".";
-  if (requested.startsWith("@")) requested = requested.slice(1);
-  if (requested === "~" || requested.startsWith("~/"))
-    requested = join(homedir(), requested.slice(1));
+  const requested = typeof path === "string" && path ? path : ".";
   const base = realpathSync(root);
-  const target = realPath(resolve(root, requested));
+  let target: string;
+  try {
+    target = realPath(piToolPath(root, requested));
+  } catch {
+    // A URL Pi cannot turn into a path either; nothing is opened.
+    target = "";
+  }
   return target === base || target.startsWith(base + sep)
     ? null
     : `${String(path)} is outside the workspace. File tools work only inside ${root}; Hallvi's configuration and credential files, and the rest of this computer, are not readable through them.`;
