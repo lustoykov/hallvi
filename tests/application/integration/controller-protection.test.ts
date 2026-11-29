@@ -34,6 +34,7 @@ import { openConversation } from "../../../src/server/pi-sessions";
 import { readTar } from "../../../src/server/tar";
 import { countDay } from "../../../src/server/traffic/count";
 import { setCollection, writeDay } from "../../../src/server/traffic/store";
+import { serverPublicKey } from "../../../src/server/server-access";
 import { pushTestDatabase } from "../../test-database";
 
 let root: string;
@@ -446,6 +447,46 @@ it("carries the application secret store, and the values resolve after restore",
   expect(
     opened.entries.some((entry) => entry.path.includes("recovery-key.json")),
   ).toBe(false);
+});
+
+it("carries each application's SSH key, host pins and connection requests", async () => {
+  // A copy without these restores the deployments and cannot reach a single
+  // server they run on: the key is the only way in, and the pin is what
+  // tells the recovered controller it is talking to the same machine.
+  const { app } = await application("Reached");
+  const { publicKey } = await serverPublicKey(app.id);
+  const operator = join(root, "state", "operator", app.id);
+  const pin = `203.0.113.7 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPin\n`;
+  writeFileSync(join(operator, "ssh", "known-hosts-0123456789abcdef01234567"), pin);
+  writeFileSync(join(operator, "deployment.json"), JSON.stringify({}));
+  mkdirSync(join(root, "state", "connection-requests"), { recursive: true });
+  writeFileSync(
+    join(root, "state", "connection-requests", `${app.id}.json`),
+    "[]",
+  );
+  const copy = await protectController("daily", { access });
+  expect(copy?.outcome).toBe("succeeded");
+  const opened = openControllerCopy(
+    objects.get(`/controller-copies/${copy!.objectKey}`)!,
+    recoveryKit()!.passphrase,
+  );
+  const files = new Map(
+    opened.entries.map((entry) => [entry.path, entry.content]),
+  );
+  const config = `payload/config/operator/${app.id}`;
+  expect(files.get(`${config}/ssh/id_ed25519`)).toEqual(
+    readFileSync(join(operator, "ssh", "id_ed25519")),
+  );
+  expect(files.get(`${config}/ssh/id_ed25519.pub`)?.toString().trim()).toBe(
+    publicKey,
+  );
+  expect(
+    files.get(`${config}/ssh/known-hosts-0123456789abcdef01234567`)?.toString(),
+  ).toBe(pin);
+  expect(files.has(`${config}/deployment.json`)).toBe(true);
+  expect(
+    files.has(`payload/config/connection-requests/${app.id}.json`),
+  ).toBe(true);
 });
 
 it("archives only the authoritative account files when a legacy controller copy remains", async () => {

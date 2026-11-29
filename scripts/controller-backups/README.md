@@ -29,9 +29,17 @@ they confirm they saved it; Settings → Connections shows it again on request.
 
 - The SQLite database through the online-backup API, including committed WAL
   data, written as a single file.
-- The native conversation JSONL files.
-- Controller JSON connection settings, deployment SSH keys, host identity
-  files, deployment inputs, backup destinations and schedule evidence.
+- Each conversation's Pi store (`pi-sessions/<application>/<chat>/conversation.sqlite`),
+  read through SQLite's backup so a store the worker has open is copied as it
+  stands.
+- Controller JSON connection settings and backup destinations.
+- Each application's directory under `operator/<application>/`: the SSH key
+  Hallvi reaches its server with (`ssh/id_ed25519`), the pinned host keys
+  (`ssh/known-hosts-*`), its deployment state and its execution records.
+  Without the key and the pins a recovered controller cannot reach a single
+  server it deployed.
+- `connection-requests/`: the servers and domains the owner was asked to
+  connect, and how far each got.
 - The application secret store: every credential the owner supplied or the
   controller generated, still sealed, together with the key that opens them.
   Without it a recovered controller has the deployments and none of the

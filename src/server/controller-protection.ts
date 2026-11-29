@@ -330,11 +330,18 @@ export async function captureControllerPayload(): Promise<{
   // digest matched, and the recovered controller could not authenticate to a
   // single database it had deployed. A copy that restores everything except
   // the passwords is not a recovery copy.
+  //
+  // `operator` holds each application's SSH key, its pinned host keys, its
+  // deployment state and its execution records; `connection-requests` the
+  // servers and domains the owner was asked to connect. Without the key and
+  // pins a recovered controller could not reach a single server it deployed.
   for (const name of [
     "deployments",
     "backup-schedules",
     "backup-destinations",
     "secrets",
+    "operator",
+    "connection-requests",
   ])
     if (existsSync(join(config, name)))
       await walk(join(config, name), `payload/config/${name}`, entries);
