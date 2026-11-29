@@ -795,9 +795,31 @@ export async function openPiSession(
               branch: Type.Optional(Type.String()),
               paused: Type.Optional(Type.Boolean()),
             }),
-            async execute(_id, params, signal) {
-              if (Object.values(params).some((value) => value !== undefined))
-                await chooseDeployment(scope.applicationId, params, signal);
+            async execute(id, params, signal) {
+              // A change asks GitHub and authorizes later deployments, so it
+              // is a recorded call under the permission mode; a reading is not.
+              if (Object.values(params).some((value) => value !== undefined)) {
+                const changed = await execution.execute(
+                  "deployment_settings",
+                  "Deployment configuration",
+                  params,
+                  () =>
+                    chooseDeployment(
+                      scope.applicationId,
+                      params,
+                      signal ?? options.signal,
+                    ),
+                  false,
+                  id,
+                  signal,
+                );
+                if (
+                  changed &&
+                  typeof changed === "object" &&
+                  "declined" in changed
+                )
+                  return json(changed);
+              }
               return json(await deploymentStatus(scope.applicationId));
             },
           }),
@@ -924,13 +946,25 @@ export async function openPiSession(
               ]),
               why: Type.String(),
             }),
-            async execute(_id, params) {
-              const settled = settleChange(
-                scope.applicationId,
-                params.name,
-                params.outcome,
-                params.why,
+            async execute(id, params, signal) {
+              // Every outcome but "unresolved" discards a sealed value for
+              // good, so it is decided under the permission mode and recorded.
+              const settled = await execution.execute(
+                "settle_credential_change",
+                `Credential ${params.name}`,
+                params,
+                async () =>
+                  settleChange(
+                    scope.applicationId,
+                    params.name,
+                    params.outcome,
+                    params.why,
+                  ),
+                false,
+                id,
+                signal,
               );
+              if ("declined" in settled) return json(settled);
               return json({
                 ...settled,
                 why: params.why,
@@ -951,8 +985,23 @@ export async function openPiSession(
               remotePath: Type.String(),
               covers: Type.String(),
             }),
-            async execute(_id, params) {
-              return json(await fetchBackupCopy(scope.applicationId, params));
+            async execute(id, params, signal) {
+              return json(
+                await execution.execute(
+                  "fetch_backup_copy",
+                  `${params.remotePath} → this computer`,
+                  params,
+                  () =>
+                    fetchBackupCopy(
+                      scope.applicationId,
+                      params,
+                      signal ?? options.signal,
+                    ),
+                  false,
+                  id,
+                  signal,
+                ),
+              );
             },
           }),
           defineTool({
@@ -973,8 +1022,19 @@ export async function openPiSession(
             description:
               "Delete the oldest copies held on this computer beyond the number to keep, and report exactly which were removed. Retention is the part of a backup plan that quietly stops working, so it runs where the files are rather than as a line in a host crontab nobody reads. Keep at least one.",
             parameters: Type.Object({ keep: Type.Number() }),
-            async execute(_id, params) {
-              return json(pruneBackupCopies(scope.applicationId, params.keep));
+            async execute(id, params, signal) {
+              return json(
+                await execution.execute(
+                  "prune_backup_copies",
+                  "Backup copies on this computer",
+                  params,
+                  async () =>
+                    pruneBackupCopies(scope.applicationId, params.keep),
+                  false,
+                  id,
+                  signal,
+                ),
+              );
             },
           }),
           defineTool({

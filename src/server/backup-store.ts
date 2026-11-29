@@ -23,6 +23,7 @@ import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   closeSync,
+  createReadStream,
   mkdirSync,
   openSync,
   readdirSync,
@@ -41,6 +42,8 @@ const exec = promisify(execFile);
 
 /** Nothing bigger is pulled without the owner having chosen to. */
 const MOST_BYTES = 512 * 1024 * 1024;
+/** 512 MB at well under 1 MB/s; a transfer still going after this is stuck. */
+const PULL_TIMEOUT_MS = 30 * 60_000;
 
 const optionsSchema = z.object({
   /** An absolute path on the application server. */
@@ -70,13 +73,24 @@ function directory(applicationId: string) {
 export async function fetchBackupCopy(
   applicationId: string,
   input: z.input<typeof optionsSchema>,
+  signal?: AbortSignal,
 ) {
   const { remotePath, covers } = optionsSchema.parse(input);
   const host = (await operatorSettings(applicationId)).host;
   if (!host)
     throw new Error("Connect a server before copying anything off it.");
 
-  const connection = [...managedSshOptions(host), "-o", "ConnectTimeout=15"];
+  // A server that stops answering mid-transfer is noticed within a minute,
+  // rather than holding the call open until somebody stops it.
+  const connection = [
+    ...managedSshOptions(host),
+    "-o",
+    "ConnectTimeout=15",
+    "-o",
+    "ServerAliveInterval=15",
+    "-o",
+    "ServerAliveCountMax=4",
+  ];
 
   // Ask the host what it thinks the file is, before pulling it. A digest from
   // the far side is the only way to tell a complete copy from a truncated one.
@@ -89,7 +103,7 @@ export async function fetchBackupCopy(
       // with a path containing spaces.
       `set -eu; stat -c %s ${shellQuote(remotePath)}; sha256sum ${shellQuote(remotePath)} | cut -d' ' -f1`,
     ],
-    { timeout: 120_000, maxBuffer: 1024 * 1024 },
+    { timeout: 120_000, maxBuffer: 1024 * 1024, signal },
   );
   const [sizeText, remoteDigest] = described.trim().split("\n");
   const remoteBytes = Number(sizeText);
@@ -120,17 +134,21 @@ export async function fetchBackupCopy(
         `${host.user}@${host.address}`,
         `cat ${shellQuote(remotePath)}`,
       ],
-      { stdio: ["ignore", sink, "pipe"] },
+      {
+        stdio: ["ignore", sink, "pipe"],
+        signal,
+        timeout: PULL_TIMEOUT_MS,
+      },
     );
     let complaint = "";
+    let failure: Error | undefined;
     pull.stderr?.on("data", (chunk) => (complaint += chunk));
-    pull.on("error", (problem) => {
+    // A stopped pull reports an error and then closes; the file is settled
+    // once, on close.
+    pull.on("error", (problem) => (failure ??= problem));
+    pull.on("close", (code, killedBy) => {
       closeSync(sink);
-      reject(problem);
-    });
-    pull.on("close", (code) => {
-      closeSync(sink);
-      if (code === 0) return resolve();
+      if (code === 0 && !failure) return resolve();
       // A partial file is worse than none: it would look like a backup.
       try {
         unlinkSync(local);
@@ -138,17 +156,21 @@ export async function fetchBackupCopy(
         // Nothing was written.
       }
       reject(
-        new Error(
-          `Copying ${remotePath} off the server failed (exit ${code}). ` +
-            `Nothing was kept. ${complaint.slice(0, 300)}`,
-        ),
+        failure ??
+          new Error(
+            `Copying ${remotePath} off the server failed (${killedBy ? `stopped by ${killedBy}` : `exit ${code}`}). ` +
+              `Nothing was kept. ${complaint.slice(0, 300)}`,
+          ),
       );
     });
   });
 
-  const { readFileSync } = await import("node:fs");
   const bytes = statSync(local).size;
-  const digest = createHash("sha256").update(readFileSync(local)).digest("hex");
+  // Streamed: a copy can be hundreds of megabytes, and the worker that
+  // hashes it is the one carrying every conversation.
+  const hash = createHash("sha256");
+  for await (const chunk of createReadStream(local)) hash.update(chunk);
+  const digest = hash.digest("hex");
   if (digest !== remoteDigest) {
     unlinkSync(local);
     throw new Error(
