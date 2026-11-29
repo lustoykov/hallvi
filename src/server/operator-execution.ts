@@ -319,6 +319,8 @@ export function executionContext(
   return { execute };
 }
 
+const remoteScriptCommand = "bash -c 'bash <(cat) </dev/null'";
+
 /** Keep SSH credentials and connection options outside the model arguments. */
 export function runHostCommand(
   host: NonNullable<OperatorSettings["host"]>,
@@ -341,7 +343,13 @@ export function runHostCommand(
           "-o",
           "ServerAliveCountMax=2",
           `${host.user}@${host.address}`,
-          "bash -s",
+          // The script arrives on stdin, so it never appears in the remote
+          // process list, but the commands in it must not share that stdin:
+          // `docker compose exec`, `ssh` or `psql` read it, swallow the rest
+          // of the script, and the call ends "succeeded" having run half of
+          // it. Bash reads the script from a pipe of its own and the
+          // commands get /dev/null.
+          remoteScriptCommand,
         ],
         { signal, timeout: timeoutSeconds * 1000 },
       );
